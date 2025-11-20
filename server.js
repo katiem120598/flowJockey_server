@@ -9,25 +9,31 @@ let clientCount = 0;
 server.on("connection", ws => {
   console.log("Client connected");
 
-  ws.on("message", msg => {
-    let obj;
-    try {
-      obj = JSON.parse(msg);
-    } catch (e) {
-      return console.log("Non-JSON message:", msg);
-    }
+ws.on("message", msg => {
+  let obj;
 
-    if (obj.type === "client_info" && obj.app === "draw") {
-      clientCount++;
-      ws.send(JSON.stringify({ type: "clientnum", number: clientCount }));
-    }
+  // Try to parse raw JSON
+  try {
+    obj = JSON.parse(msg.toString());
+  } catch (e) {
+    console.log("Received non-JSON, ignoring:", msg.toString());
+    return; // DO NOT disconnect or relay
+  }
 
-    server.clients.forEach(client => {
-      if (client !== ws && client.readyState === WebSocket.OPEN) {
-        client.send(JSON.stringify(obj));
-      }
-    });
+  // Assign client numbers for draw clients
+  if (obj.type === "client_info" && obj.app === "draw") {
+    clientCount++;
+    ws.send(JSON.stringify({ type: "clientnum", number: clientCount }));
+  }
+
+  // Relay valid objects to all other clients
+  server.clients.forEach(client => {
+    if (client !== ws && client.readyState === WebSocket.OPEN) {
+      client.send(JSON.stringify(obj));
+    }
   });
+});
+
 
   ws.on("close", () => console.log("Client disconnected"));
 });
